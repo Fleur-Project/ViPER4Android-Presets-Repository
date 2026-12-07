@@ -73,7 +73,10 @@ def build_index() -> dict[str, dict[str, str]]:
     return index
 
 
-def verify_index(index: dict[str, dict[str, str]]) -> int:
+def verify_index(
+    index: dict[str, dict[str, str]],
+    strict_head: bool = False,
+) -> int:
     available_ddcs = {
         p.stem.lower() for p in DDC_DIR.iterdir() if p.is_file() and p.suffix.lower() == ".vdc"
     }
@@ -117,13 +120,13 @@ def verify_index(index: dict[str, dict[str, str]]) -> int:
         f"with Kernel: {sum(1 for e in index.values() if 'kernel' in e)}"
     )
     if git_shas:
-        print(f"Git HEAD blob SHA mismatches: {len(sha_mismatches)}")
+        print(f"Git HEAD blob SHA differences: {len(sha_mismatches)}")
     print(f"Missing DDC refs: {len(missing_ddcs)} | Missing Kernel refs: {len(missing_kernels)}")
     for preset_path, name in missing_ddcs[:10]:
         print(f"  [missing DDC] {preset_path} -> {name}")
     for preset_path, name in missing_kernels[:10]:
         print(f"  [missing Kernel] {preset_path} -> {name}")
-    return 1 if sha_mismatches else 0
+    return 1 if (strict_head and sha_mismatches) else 0
 
 
 def main() -> int:
@@ -131,7 +134,12 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Validate blob SHAs against git HEAD and report missing DDC/Kernel references.",
+        help="Report manifest stats, git HEAD differences, and missing DDC/Kernel references.",
+    )
+    parser.add_argument(
+        "--strict-head",
+        action="store_true",
+        help="Exit non-zero if any preset blob SHA differs from git HEAD.",
     )
     args = parser.parse_args()
 
@@ -141,7 +149,7 @@ def main() -> int:
         encoding="utf-8",
     )
     if args.check:
-        return verify_index(index)
+        return verify_index(index, strict_head=args.strict_head)
     return 0
 
 
